@@ -1,7 +1,7 @@
-d6aac1206bc59674afdca45286cea696 *DESCRIPTION
+cd6182e8d8aa7ef01f815ab58445fe90 *DESCRIPTION
 6a90e6a672ceebf4b79189bd671d10de *LICENSE
 7a455144dd3267ccf2b042c39c121f0c *NAMESPACE
-2de7059beecae0512c34e3baa40cdfc0 *NEWS
+01ff52a67ac8f665f89118bbee46913a *NEWS
 e57358be6cb6daaa359300b26eaae7b9 *R/createExclusiveFile.R
 a4a7920567464994fde26bc817010ad8 *R/sgXCrossoverFactory.R
 f9bc5e0a5c4e39a9f44f10c73a4bba88 *R/sgXDecodeFactory.R
@@ -16,9 +16,10 @@ e8efd11bf97b0d84d833d32f656d4bbd *R/xega-package.R
 f5da9d85c9b68fb78d4e6b724afd4d0b *R/xegaPermProblems.R
 db2feed2582820f2cc47598e6d980f21 *R/xegaRerun.R
 f1cff9907edaa9783fedf83936334af8 *R/xegaResult.R
-c37988b545580162e74f12ea210cce4b *R/xegaRun.R
-54c3f8a2d4404c95ef5e7b0d134774c9 *R/xegaVersion.R
+38f4288a3c46a07f28c66037923ec457 *R/xegaRun.R
+16efd8cfa1bb93cf07a7f903ac81867c *R/xegaVersion.R
 be0f069d073a701e4d1a8e54ab8e0935 *README
+0867e77ee302bcd3825777ba247a3f03 *inst/CITATION
 b0025dee97dfb68b174c8d700b9dba81 *man/NewEnvXOR.Rd
 5ed3518743e66f390c684624ab167274 *man/Parabola2D.Rd
 ecf615a2222f1b8f42615e949721e4b4 *man/Parabola2DEarly.Rd
