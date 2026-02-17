@@ -54,6 +54,7 @@ xegaRun(
   tournamentSize = 2,
   selectionBias = 1.5,
   maxTSR = 1.5,
+  topK = 1,
   selection = "SUS",
   mateselection = "SUS",
   selectionContinuation = TRUE,
@@ -84,7 +85,7 @@ xegaRun(
   PACdelta = 0.01,
   fSpace = "Hilbert",
   cores = NA,
-  pipeline = FALSE,
+  pipeline = "NoPipe",
   executionModel = "Sequential",
   uParApply = NULL,
   Cluster = NULL,
@@ -92,7 +93,10 @@ xegaRun(
   batch = FALSE,
   anytime = FALSE,
   path = ".",
-  semantics = "byValue"
+  semantics = "byValue",
+  debug = FALSE,
+  comment = NULL,
+  lastArgument = 0
 )
 }
 \arguments{
@@ -520,33 +524,46 @@ and  \code{xegaPermMutateGeneOptLK}.}
        }
                    }}
 
-\item{replication}{"Kid1", "Kid1Pipeline", "Kid2" or 
-                   "Kid2Pipeline". Default: "Kid1".
+\item{replication}{"Kid1", "Kid1Pipeline", "Kid1PipelineG", "Kid2", "Kid2Pipeline" or 
+                   "Kid2PipelineG". Default: "Kid1".
                    For algorithms "sga", "sgPerm", "sgp", and "sge":
                    "Kid1" means a crossover operator with one kid.
                    "Kid1Pipeline" means a function closure 
                     with a genetic operator pipeline is returned.
+                   "Kid1PipelineG" means a gene 
+                    with a genetic operator pipeline embdded is returned.
                    "Kid2" means a crossover operator with two kids.
                    "Kid2Pipeline" means a function closure 
                     with a genetic operator pipeline is returned.
+                   "Kid2PipelineG" means a gene
+                    with a genetic operator pipeline embedded is returned.
                     
                     For algorithms "sgde" and "sgede", 
                     \code{replication} must be 
-                    set to "DE" or "DEPipeline". 
+                    set to "DE", "DEPipeline", or "DEPipelineG". 
 
-                    The pipeline version of replication 
-                    requires to set \code{pipeline=TRUE} too.
+                    The pipeline versions of replication 
+                    requires to set \code{pipeline="PipeC"} or \code{pipeline="PipeG"} too.
 
                    The pipeline versions of replication 
-                   generate a genetic operator pipeline 
-                   as a function closure.
-                   The execution of the function closures 
+                   generate either a genetic operator pipeline 
+                   as a function closure or a genetic operator pipeline embedded in a gene.
+                   We call this transformation pipeline compilation.
+                   The execution of the function closures or of the gene embedded pipelines
                    is shifted to the evaluation step and, thus, can 
                    be parallelized.
 
                    When genetic operator pipelines are used,
-                   the population vector cycles between function 
-                   elements and named lists as elements.
+                   the gene representation of the  population vector cycles 
+                   \itemize{
+                   \item either between function closures
+                         and named lists as elements (\code{pipeline="PipeC"})
+                   \item or between genes extended with a list element \code{$Pipeline()} 
+                         with the genetic operator pipeline and the needed additional 
+                         genes (1 for crossover, 3 for differential evolution)
+                         and a normal gene without these elements
+                         (\code{pipeline="PipeG"}).
+                   }
 
                    Used as the \code{method} argument of the 
                    function factory \code{sgXReplicationFactory} 
@@ -594,6 +611,8 @@ uniform selection.
            Used in package \code{xegaSelectGene} function
 \code{SelectLinearRankTSR}.}
 
+\item{topK}{Controls the number of the best genes selected.}
+
 \item{selection}{Selection method for the first parent of crossover. 
 Default: "SUS".}
 
@@ -611,6 +630,7 @@ Available selection methods for the selection method of a parent:
 \item Stochastic universal sampling: "SUS", 
 \item Tournament selection: "Duel" (fastest), "Tournament", "STournament",  
 \item Rank selection: "LRSelective" (fastest), "LRTSR".
+\item Best k genes: "TopK".
 }
                    Argument of function factory 
                    \code{SelectGeneFactory} in package \code{xegaSelectGene}.}
@@ -824,9 +844,19 @@ to decrease their survival rate into the next generation.}
 is set by \code{parallelly:availableCores()} 
 if the execution model is "MultiCore" or "MultiCoreHet".}
 
-\item{pipeline}{Boolean.  If \code{TRUE}, the extended genetic machinery generates
-a population of genetic operator pipelines which can be 
-executed in parallel. Default: \code{FALSE}.}
+\item{pipeline}{Method of pipeline compilation. 
+  Default: "NoPipe".
+\itemize{
+\item "NoPipe": No pipeline compilation.
+\item "PipeC": Pipeline compilation generates  
+     a population of function closures of 
+     genetic operator pipelines which can be 
+     executed in parallel. 
+\item "PipeG": Pipeline compilation generates  
+     a population of genes with embedded 
+     genetic operator pipelines which can be 
+     executed in parallel. 
+     }}
 
 \item{executionModel}{Execution model of fitness function evaluation.
 Available:
@@ -885,6 +915,15 @@ Default: "byValue".
   \item "byValue": \code{lF} is a named list object.
   \item "byReference": \code{lF} is an environment.
 }}
+
+\item{debug}{Boolean. Default: \code{FALSE}. 
+Debug (show) progress in xegaRun main loop.}
+
+\item{comment}{A text. Default: \code{NULL}.
+Comments may document e.g. hardware configurations for xega 
+in external scripts.}
+
+\item{lastArgument}{Not used. Default: \code{0}.}
 }
 \value{
 Result object. A named list of 
@@ -1048,9 +1087,9 @@ There exist several advantages of this classification of parameters:
       and conditional on this optimize the (few) remaining global 
       parameters.
 \item For parallelization, specialized 
-gene processing pipelines can be built and more efficiently executed, 
-because the global parameters \code{crossrate} and \code{mutrate} decide 
-which genes survive 
+      gene processing pipelines can be built and more efficiently executed, 
+      because the global parameters \code{crossrate} and \code{mutrate} decide 
+      which genes survive 
 \enumerate{
    \item unchanged, 
    \item mutated, 
@@ -1060,7 +1099,7 @@ which genes survive
 
 To mimic a classic genetic algorithm with crossover and bit mutation rate, 
 the probability of applying the mutation operator to a gene 
-should be set to \code{1}.
+should be set to \code{mutrate=1}.
 }
 
 \section{Global Adaptive Mechanisms}{
@@ -1146,6 +1185,7 @@ The number of bits of a gene is \code{codons*codonBits}.
 
 The pipeline of genetic operators merges the pipeline of a genetic algorithm with the pipeline of 
 evolutionary algorithms and simulated annealing by adding an acceptance step: 
+
 \itemize{
 \item For evolutionary algorithms,
 the acceptance rule \code{accept="Best"} means that the fitter gene out of a parent and its kid survives
@@ -1155,7 +1195,14 @@ the acceptance rule \code{accept="Best"} means that the fitter gene out of a par
 means that the survival probability of a kid with a fitness
 worse than its parent decreases as the number of generations executed increases. 
 \item The evaluation of the operator pipeline can be shifted to the 
-      evaluation phase \code{pipeline=TRUE}. 
+      evaluation phase by pipeline compilation: 
+      \itemize{
+      \item \code{pipeline="PipeC"}: 
+      (population of function closures of genetic operator pipelines)
+      or 
+      \item \code{pipeline="PipeG"}:
+      (population of genes with embedded genetic operator pipelines).
+      }
 }
 
 Proper configuration of the pipeline allows the configuration of new algorithm variants which mix elements
@@ -1291,6 +1338,9 @@ in which all genes have the same fitness.
       The maximal target sampling rate is configured by \code{maxTSR} 
       (should be between \code{1} and \code{2}).
 \item Stochastic universal sampling (configured by \code{"SUS"}).
+\item The best (worst) k genes (comfigured by \code{"TopK"}.
+      \code{k} is configured by \code{topK}. 
+      Useful for convex functions and for gene migration. 
 }
 
 If \code{selectionContinuation=TRUE}, then selection functions are computed exactly once 
@@ -1305,38 +1355,40 @@ See package \code{xegaSelectGene} <https://CRAN.R-project.org/package=xegaSelect
 
 For genetic algorithms ("sga", "sgp", sgperm", and "sge") 
 in the replication process of a gene the crossover operator may 
-by configured to produce one new gene (\code{replication="Kid1"}
-or \code{replication="Kid1Pipeline"})  
-or two new genes (\code{replication="Kid2"} or 
-\code{replication="Kid2Pipeline"}). The first version  
+by configured to produce 
+\enumerate{
+\item \strong{one} new gene (\code{replication="Kid1"}, 
+\code{replication="Kid1Pipeline"}, or \code{replication="Kid1PipelineG"})  
+\item or \strong{two} new genes (\code{replication="Kid2"},
+\code{replication="Kid2Pipeline"}, or \code{replication="Kid2PipelineG"}). 
+}
+The first version  
 loses genetic information in the crossover operation, 
 whereas the second version 
 retains the genetic material in the population.
 There is a dependency between \code{replication} and \code{crossover}:
-\code{"Kid2"} requires a crossover operator which produces two kids.
+\code{"Kid2"}, \code{Kid2Pipeline}, and \code{Kid2PipelineG} require a crossover operator which produces two kids.
 The replication method is configured by the function  
 \code{xegaGaReplicationFactory()} of package \code{xegaGaGene}.
 
-Note that only the functions \code{xegaGaReplicateGene} 
-or \code{xegaGaReplicateGenePipeline} of \code{xegaGaGene} 
-(configured with \code{replication="Kid1"} or 
-with \code{replicate="Kid1Pipeline"} implement a genetic operator pipeline
-with an acceptance rule. 
-
 For differential evolution (algorithm "sgde") and grammatical evolution with 
-differential evolution operators (algorithm "sgede"), 
-\code{replication="DE"} or \code{replication="DEPipeline"} 
+differential evolution operators (algorithm "sgede"), one of
+\itemize{
+\item \code{replication="DE", pipeline="NoPipe"} or 
+\item \code{replication="DEPipeline", pipeline="PipeC"} or 
+\item \code{replication="DEPipelineG", pipeline="PipeG"} 
+}
 must be configured.
+
 The replication method for differential evolution is configured by the function  
 \code{xegaDfReplicationFactory()} of package \code{xegaDfGene}.
 It implements a configurable acceptance rule. For classic differential evolution, 
 use \code{accept="Best"}. 
 
-For the pipeline versions, add \code{pipeline=TRUE}. 
-
-The pipeline versions build function closures of genetic operator pipelines which
-are evaluated in the evaluation phase of the genetic algorithm. 
-This implies that the complete genetic mechanism except the selection of genes 
+The pipeline pipeline compilation (configured by \code{pipeline="PipeC"} or \code{pipeline="PipeG"})  
+builds either a population of function closures of genetic operator pipelines
+or a population of genes with embedded genetic operator pipelines.
+As a consequence, the complete genetic mechanism except the selection of genes 
 can be parallelized.
 }
 
@@ -1429,9 +1481,11 @@ into the next population.
 An acceptance rule is only executed as part of the genetic operator pipeline, if 
 \code{replicate="Kid1"}, 
 \code{replicate="Kid1Pipeline"}, 
+\code{replicate="Kid1PipelineG"},
 \code{replicate="Kid2Pipeline"}, 
 \code{replicate="DE"}.
-or \code{replicate="DEPipeline"}.
+\code{replicate="DEPipeline"},
+or \code{replicate="DEPipelineG"}.
 
 Two classes of acceptance rules are provided: 
 \itemize{
@@ -1544,23 +1598,52 @@ In the gene life cycle, a gene is
          its fitness measured with regard to an environment).
   }   
 
-In the current version of \code{xegaRun()} the genetic operations 
+When using \code{xegaRun()} with default parameters,  the genetic operations 
 are evaluated sequentially, whereas the fitness evaluation can be 
-parallelized. The drawback of this is that for algorithms as e.g. 
-differential evolution is that in order to accept a modified gene in the 
-population, its performance has to be better than that of its parent.
-This implies that for such algorithms the sequential part dominates 
-the execution times and the benefits from parallelization remain marginal.
+parallelized. For some algorithms, as e.g. 
+differential evolution, fitness evaluation must be performed as 
+part of the genetic machinery. Differential evoluation uses an accpetance 
+rule which compares the modified gene with its parent and returns the better 
+one.However, this implies that for such algorithms the sequential part dominates 
+the execution time and the benefits from parallelization remain marginal.
+Other examples are the integration of randomized numerical gradients as genetic operators 
+or the integration of local search heuristics like the Kernighan-Lin heuristic for traveling-salesman
+problems. 
 
-Genetic operator pipelines are function closures which embed 
-a sequence of basic genetic operations. In \code{xegaRun()}, 
-by setting the option \code{pipeline=TRUE} together with 
+Genetic operator pipelines are 
+\enumerate{
+\item either implemented as function closures which embed 
+a sequence of basic genetic operations
+\item or they (and all the genes they need) are embedded in a gene.
+}
+
+\code{xega} provides two versions of pipeline compilation:
+\enumerate{
+\item Compile genetic operator pipelines to function closures.
+In \code{xegaRun()}, 
+by setting the option \code{pipeline="PipeC"} together with 
 \code{replication} to one of "Kid1Pipeline", "Kid2Pipeline", or 
 "DEPipeline", the selected replication function performs a set 
 of random experiments to select the proper genes and based on their 
 results compiles a function closure which embeds the genetic operator 
 pipeline. These function closures are then executed in the evaluation  
-step. This mechanism shifts the actual computation of all genetic 
+step. 
+\strong{Warning.} This version requires proper serialization of function 
+closures together with all objects in the evironment of the function closure.
+E.g. for the package \code{rmpi}, serialization of function closures is not 
+implemented. 
+\item Compile genetic operator pipelines be embedding into a gene.
+In \code{xegaRun()}, 
+the option \code{pipeline="PipeG"} must be used together with 
+\code{replication} to one of "Kid1PipelineG", "Kid2PipelineG", or 
+"DEPipelinG". 
+In the replication phase, the randomly selected genetic operator pipeline  
+together with all genes needed is embedded into a gene.
+In the evaluation phase, this embedded genetic operator pipeline is 
+executed.  
+}
+
+This mechanism shifts the actual computation of all genetic 
 operations but the selection of genes to the evaluation step.
   
 The effect of genetic operator pipelines are
@@ -1568,8 +1651,9 @@ The effect of genetic operator pipelines are
 \item moderate for seqential execution. The net effect depends on the relative cost 
       of the compilation process to the evaluation process. By compiling minimal genetic 
       operating pipelines, moderate savings are achieved. 
-\item potentially high for parallel and distributed execution. The net effect depends on the 
-      cost of the compilation process, the cost of communication and the cost of the evaluation process.
+\item potentially high for parallel and distributed execution. The net effect depends on  
+      the necessity to evaluate the fitness of one or more genes in the genetic machinery,
+      the cost of the compilation process, the cost of communication and the cost of the evaluation process.
       The compilation process usually shifts more than 90 percent of the computational load to the 
       evaluation phase of the genetic algorithm (which can be parallelized).
 }
@@ -1663,11 +1747,15 @@ save on communication cost in multi-core processing.
 }
 
 \examples{
-a<-xegaRun(penv=Parabola2D, generations=10, popsize=20, verbose=0)
+a<-xegaRun(penv=Parabola2D, generations=3, popsize=5, verbose=0, debug=TRUE)
 b<-xegaRun(penv=Parabola2D, algorithm="sga", 
    generations=10, popsize=20, max=FALSE, 
-   replication="Kid2Pipeline", crossover="Cross2Gene", pipeline=TRUE,
-   verbose=1, replay=5, profile=TRUE)
+   replication="Kid2Pipeline", crossover="Cross2Gene", pipeline="PipeC",
+   verbose=1, replay=5, profile=TRUE, debug=FALSE)
+b1<-xegaRun(penv=Parabola2D, algorithm="sga", 
+   generations=10, popsize=20, max=FALSE, 
+   replication="Kid1PipelineG", crossover="Cross2Gene", pipeline="PipeG",
+   verbose=1, replay=5, profile=TRUE, debug=FALSE)
 c<-xegaRun(penv=Parabola2D, max=FALSE, algorithm="sgde", 
    popsize=20, generations=10, 
    mutation="MutateGeneDE", scalefactor="Uniform", crossover="UCrossGene", 
@@ -1676,8 +1764,13 @@ c<-xegaRun(penv=Parabola2D, max=FALSE, algorithm="sgde",
 c1<-xegaRun(penv=Parabola2D, max=FALSE, algorithm="sgde", 
    popsize=20, generations=10, elitist=TRUE,
    mutation="MutateGeneDE", scalefactor="Uniform", crossover="UCrossGene", 
-   genemap="Identity", replication="DEPipeline", pipeline=TRUE, 
+   genemap="Identity", replication="DEPipeline", pipeline="PipeC", 
    selection="UniformP", mateselection="UniformP", accept="Best")
+c2<-xegaRun(penv=Parabola2D, max=FALSE, algorithm="sgde", 
+   popsize=20, generations=10, elitist=TRUE,
+   mutation="MutateGeneDE", scalefactor="Uniform", crossover="UCrossGene", 
+   genemap="Identity", replication="DEPipelineG", pipeline="PipeG", 
+   selection="UniformP", mateselection="UniformP", accept="Best", debug=FALSE)
 envXOR<-NewEnvXOR()
 BG<-compileBNF(booleanGrammar())
 d<-xegaRun(penv=envXOR, grammar=BG, algorithm="sgp",  
@@ -1694,7 +1787,7 @@ g<-xegaRun(penv=envXOR, grammar=BG, max=TRUE, algorithm="sgede",
 g1<-xegaRun(penv=envXOR, grammar=BG, max=TRUE, algorithm="sgede",
    popsize=20, generations=4, verbose=1, reportEvalErrors=FALSE,
    mutation="MutateGeneDE", scalefactor="Uniform", crossover="UCrossGene",
-   genemap="Identity", replication="DEPipeline", pipeline=TRUE,
+   genemap="Identity", replication="DEPipelineG", pipeline="PipeG",
    selection="UniformP", mateselection="UniformP", accept="Best")
 h<-xegaRun(penv=lau15, max=FALSE, algorithm="sgperm", 
    popsize=20, generations=5, max2opt=20,
@@ -1702,11 +1795,11 @@ h<-xegaRun(penv=lau15, max=FALSE, algorithm="sgperm",
 i<-xegaRun(penv=lau15, max=FALSE, algorithm="sgperm", 
    popsize=20, generations=5, max2opt=20,
    genemap="Identity",  mutation="MutateGeneMix", 
-   executionModel="Sequential", replication="Kid1Pipeline", pipeline=TRUE) 
+   executionModel="Sequential", replication="Kid1Pipeline", pipeline="PipeC") 
 j<-xegaRun(penv=lau15, max=FALSE, algorithm="sgperm", 
    popsize=20, generations=5, max2opt=20,
    genemap="Identity",  mutation="MutateGeneMix", 
-   executionModel="Sequential", replication="Kid1Pipeline", pipeline=TRUE, verbose=1) 
+   executionModel="Sequential", replication="Kid1PipelineG", pipeline="PipeG", verbose=1) 
 cat("t(s) h:", h$timer$tMainLoop, "i:", i$timer$tMainLoop, "j:", j$timer$tMainLoop, "\n")  
 
 }

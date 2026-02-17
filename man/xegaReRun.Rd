@@ -5,7 +5,7 @@
 \title{Run an evolutionary or genetic algorithm 
 with the same configuration as in the previous run.}
 \usage{
-xegaReRun(solution, script = FALSE, fn = "xegaRunScript")
+xegaReRun(solution, script = FALSE, fn = "xegaRunScript", ...)
 }
 \arguments{
 \item{solution}{The solution of a 
@@ -16,6 +16,8 @@ If TRUE, write an R script to repeat the xega run
 with the command in the solution object.}
 
 \item{fn}{Filename of R script. Default: xegaRunScript.R}
+
+\item{...}{List of named arguments of xega, you want to override.}
 }
 \value{
 A list of 
@@ -65,7 +67,8 @@ A list of
 
          If \code{executionModel} matches neither \code{"Sequential"} nor \code{"MultiCore"}
          or \code{!is.null(uParApply)==TRUE},   
-         a warning is printed, and the previous solution is returned.
+         a warning is printed, and \code{xegaReRun()} attempts the execution, but may fail, 
+         because the set up of the parallel environment has not been performed before \code{xegaReRun}.
 }
 \examples{
 a<-xegaRun(Parabola2D, max=FALSE, algorithm="sga", generations=10, popsize=20, verbose=1)
