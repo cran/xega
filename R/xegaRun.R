@@ -352,7 +352,7 @@
 #'       The maximal target sampling rate is configured by \code{maxTSR} 
 #'       (should be between \code{1} and \code{2}).
 #' \item Stochastic universal sampling (configured by \code{"SUS"}).
-#' \item The best (worst) k genes (comfigured by \code{"TopK"}.
+#' \item The best (worst) k genes (configured by \code{"TopK"}.
 #'       \code{k} is configured by \code{topK}. 
 #'       Useful for convex functions and for gene migration. 
 #' }
@@ -489,7 +489,7 @@
 #' \code{replicate="Kid1Pipeline"}, 
 #' \code{replicate="Kid1PipelineG"},
 #' \code{replicate="Kid2Pipeline"}, 
-#' \code{replicate="DE"}.
+#' \code{replicate="DE"},
 #' \code{replicate="DEPipeline"},
 #' or \code{replicate="DEPipelineG"}.
 #' 
@@ -603,9 +603,9 @@
 #' are evaluated sequentially, whereas the fitness evaluation can be 
 #' parallelized. For some algorithms, as e.g. 
 #' differential evolution, fitness evaluation must be performed as 
-#' part of the genetic machinery. Differential evoluation uses an accpetance 
+#' part of the genetic machinery. Differential evolution uses an accpetance 
 #' rule which compares the modified gene with its parent and returns the better 
-#' one.However, this implies that for such algorithms the sequential part dominates 
+#' one. However, this implies that for such algorithms the sequential part dominates 
 #' the execution time and the benefits from parallelization remain marginal.
 #' Other examples are the integration of randomized numerical gradients as genetic operators 
 #' or the integration of local search heuristics like the Kernighan-Lin heuristic for traveling-salesman
@@ -637,7 +637,7 @@
 #' In \code{xegaRun()}, 
 #' the option \code{pipeline="PipeG"} must be used together with 
 #' \code{replication} to one of "Kid1PipelineG", "Kid2PipelineG", or 
-#' "DEPipelinG". 
+#' "DEPipelineG". 
 #' In the replication phase, the randomly selected genetic operator pipeline  
 #' together with all genes needed is embedded into a gene.
 #' In the evaluation phase, this embedded genetic operator pipeline is 
@@ -665,14 +665,25 @@
 #' \enumerate{
 #' \item Configure and start the distributed or parallel infrastructure.
 #' \item Distribute processing and collect results. 
+#'       \code{xega} provides two main variants:
+#'    \enumerate{
+#'       \item \strong{Global General Parallelization.}    
+#'             The evaluation of genes of a population is parallelized by replacing the 
+#'             the sequential evaluation loop (\code{lapply()}) by one of its parallel versions. 
+#'       \item \strong{Island Models.}     
+#'             Island models are implemented by gene migration. A set of genes migrates between 
+#'             a set of concurrent processes of evolutionary or genetic algorithms. 
+#'              }
+#' \item Stop the distributed or parallel infrastructure.
+#' }
+#' 
+#' @section Distributed and Parallel Processing (Global General Parallelization):
+#'
 #'       In an evolutionary or genetic algorithm, the architectural pattern used for the implementation 
 #'       of coarse-grained parallelism by parallel evaluation of the fitness of the genes of a population
 #'       is the master/worker pattern. In principle, the \code{lapply()}-function for evaluating a population 
 #'       of genes is replaced by a parallel version. 
-#' \item Stop the distributed or parallel infrastructure.
-#' }
-#' 
-#' For evolutionary and genetic algorithms, the second step is controlled by two parameters, 
+#' This step is controlled by two parameters, 
 #' namely \code{executionModel} and \code{uParApply}:
 #' \enumerate{
 #' \item If \code{uParApply=NULL}, then \code{executionModel} provides four ways of evaluating the 
@@ -705,6 +716,57 @@
 #'
 #' See package \code{xegaPopulation}  <https://CRAN.R-project.org/package=xegaPopulation> 
 #' 
+#' @section Distributed and Parallel Processing (Island Models):
+#'
+#' Island models are a set of loosely coupled asynchronous processes which communicate either 
+#' by file I/O in a shared file system or by message passing (MPI):
+#' \itemize{
+#' \item For rds, set 
+#'       \code{Send="rds", Receive="rds", collectResult="rds"} 
+#'       or      \code{Send="rds", Receive="rdsb", collectResult="rds"} for barrier synchronization. 
+#' \item For MPI, set 
+#'       \code{Send="mpi", Receive="mpi", collectResult="mpi"} 
+#'       or      \code{Send="mpi", Receive="mpib", collectResult="mpi"} for barrier synchronization. 
+#' }
+#'
+#' In addition, \code{migrate} specifies the migration policy: 
+#'    \itemize{    
+#'       \item "No": No genes migrate between islands. Islands run in parallel 
+#'             without exchange of genes.
+#'       \item "Yes": Islands exchange a set of genes in regular intervals. 
+#'             The interval is specified by \code{migrateEvery}.
+#'      \item "OnImprovement": Genes emigrate only if the fitness of the island has improved.  
+#'    }
+#'
+#' The selection of emigrants and of the genes which are replaced by immigrants is configured 
+#' by \code{selMigrant} and \code{selReplace}. All selection methods may be used.
+#' The number of emigrants is defined by \code{Nmigrants}.
+#'
+#' The communication topology is specified by a communication graph between processes. 
+#' At the moment the following communcation topologies (\code{CommunicationTopolgy}) are predefined:
+#' ring, bi-directional ring, 2D-torus, 3D-torus, a generalized Petersen graph, and a random graph.
+#'
+#' \code{AdaptLimit="Slowest"} increases the number of generations of the faster island processes 
+#' in such a way to keep all cores busy and that all processes terminate approximately at the same time.
+#' \code{MigrationStrategy="Optimist"} does not use a termination protocol with the risk that a bad setting 
+#' of the generation limit of a fast process leads to idle cores.
+#' \code{MigrationStrategy="Pessimist"} means that the slowest process sends a termination message
+#' to the other island processes as soon as it reaches its generation limit. 
+#'
+#' For convenience, \code{collect=TRUE} means that process \code{0} collects the results of all other 
+#' processes and builds a named list which may be written to a file with prefix \code{xegaIResult<Pattern>.rds}  
+#' and which is returned. 
+#' 
+#' We distinguish between 
+#' \enumerate{
+#' \item \strong{homogeneous island models} (with the same parameters for each island) and
+#' \item \strong{heterogeneous island models} (with different parameters for each island).
+#'       A set of configurations consists of a list of configurations. A single configuration 
+#'       is generated by calling \code{xegaRun()} with \code{Configuration=TRUE}.   
+#' }
+#'
+#'    
+#'
 #' \strong{Acknowledgment.}The author acknowledges support by the state of Baden-Württemberg through bwHPC.
 #'
 #' @section Reporting:
@@ -1157,7 +1219,7 @@
 #'                    } 
 #'
 #' @param replication "Kid1", "Kid1Pipeline", "Kid1PipelineG", "Kid2", "Kid2Pipeline" or 
-#'                    "Kid2PipelineG". Default: "Kid1".
+#'                    "Kid2PipelineG". Default: "Kid2".
 #'                    For algorithms "sga", "sgPerm", "sgp", and "sge":
 #'                    "Kid1" means a crossover operator with one kid.
 #'                    "Kid1Pipeline" means a function closure 
@@ -1329,6 +1391,7 @@
 #'         \code{SelectLinearRankTSR}.
 #'
 #' @param topK      Controls the number of the best genes selected. 
+#'                  Default: 1.
 ##         \code{\link[xegaSelectGene:SelectLinearRankTSR]{SelectLinearRankTSR}},
 #'
 #' @param selection      Selection method for the first parent of crossover. 
@@ -1534,6 +1597,7 @@
 #'                 and the specification of an exit handler to 
 #'                 shutdown the cluster.
 #'              For tasks with a high variance in execution time.
+#'        \item "mpi": Needs the apply function RmpiFNS$mpi.parLapply().
 #'         }
 #'        Default: "Sequential".
 #'        
@@ -1576,15 +1640,142 @@
 #' @param debug       Boolean. Default: \code{FALSE}. 
 #'                    Debug (show) progress in xegaRun main loop.
 #'
+##############
+#  Parameters for island models.
+##############
+#' @param migrate     Determines the type of migration.  
+#'                     Default: \code{"No"}. 
+#'                     \itemize{
+#'                     \item "No":  No migration.
+#'                     \item "Yes": Migration in regular intervals (specified by \code{migrateEvery}).
+#'                     \item "OnImprovement": Migration of the best gene(s) only if the fitness has improved.
+#'                      }
+#'
+#' @param migrateEvery  Integer. Default: \code{1}. 
+#'                      The default behavior is to migrate genes at the end of each generation.
+#'                      Gene migration is performed, 
+#'                      if \code{0==mod(generation, migrateEvery)}.
+#'
+#' @param Nmigrants     Number of migrants. Default: \code{1}.
+#'
+#' @param nrecv         Number of receivers. Default: \code{1}.
+#'
+#' @param GPn           Parameter n of the generalized Petersen graph GP(n, k). Default: \code{5}.
+#'
+#' @param GPk           Parameter k of the generalized Petersen graph GP(n, k). Default: \code{2}.
+#'
+#' @param torusX        Number of processors in X-axes of torus. Default: \code{5}.
+#' @param torusY        Number of processors in Y-axes of torus. Default: \code{2}.
+#' @param torusZ        Number of processors in Z-axes of torus. Default: \code{1}.
+#' @param pid           Process identifier. (pid in \code{0:(npid-1)}).
+#'                      Default: \code{0}.
+#' 
+#' @param npid          Number of processes. Default: \code{10}.
+#'
+#' @param SelMigrant    Selection method for emigrant. Default: \code{"TopK"}.
+#'
+#' @param SelReplace    Selection method for genes replaced by 
+#'                      immigrants. Default: \code{"TopK"}.
+#'
+#' @param CommunicationTopology  Communication topology. Default: \code{"ring"}.
+#'                      \itemize{
+#'                      \item "ring": Ring of processors. 1 copy of messages is sent from \code{i} to \code{i+1}.
+#'                      \item "ring2": Ring of processors. 
+#'                        2 copies of messages are sent from \code{i} to \code{i+1} and to \code{i-1}. 
+#'                      \item "torus2D": 2D torus of processors. 
+#'                            Dimensions set by \code{torusX} and \code{torusY}.
+#'                            4 copies of messages are sent to the neighbors of the island. 
+#'                      \item "torus3D": 3D torus of processors. 
+#'                            Dimensions set by \code{torusX}, \code{torusY}, and \code{torusZ}. 
+#'                            6 copies of messages are sent to the neighbors of the island.
+#'                      \item "random": Select one or more receivers randomly. 
+#'                            Number of receivers set by \code{nrecv} (Default: \code{1}). 
+#'                            One  copy of messages is sent to each of the \code{nrecv} random neighbors of 
+#'                            the island.
+#'                      \item "gPetersen": A generalized Petersen graph. 
+#'                            Variant set by \code{GPn} and \code{GPk}.
+#'                            The default is the classic Petersen graph 
+#'                            GP(n=5, k=2) for \code{10} processes.
+#'                            3 copies of messages is sent to the neighbors of the island.
+#'                      }
+#'
+#' 
+#' @param AdaptLimit    Adapt the number of generations (Default: \code{"Slowest"}).
+#'                      \itemize{
+#'                      \item "Slowest": Adapt generation limit so that this process uses approximately
+#'                                       the same execution time as the slowest process of the island genetic 
+#'                                       algorithm. Maximizes number of evaluations in the ensemble of processes.
+#'                      \item "Id":      Keep the generation limit as configured by the parameter \code{generations}.
+#'                      }                      
+#'
+#' @param MigrationStrategy  Termination protocol needed?
+#'                      \itemize{
+#'                      \item "Optimist":  No termination protocol needed. We rely on forecasts.
+#'                      \item "Pessimist": The slowest process invokes termination of other island processes 
+#'                                         as soon as it reaches its generation limit. 
+#'                      } 
+#' 
+#' @param RmpiFNS       Named list of rmpi-Functions used in send/receive 
+#'                      functions: RmpiFNS$mpi.send.Robj(), RmpiFNS$mpi.iprobe(), 
+#'                      RmpiFNS$mpi.probe(),
+#'                      RmpiFNS$mpi.any.source(), 
+#'                      and RmpiFNS$mpi.recv.Robj() as well as RmpiFNS$mpi.parLapply() for parallel apply.
+#'                      The functions of this list must be bound with the functions of package Rmpi 
+#'                      if MPI should be used for parallelization.
+#' 
+#' @param Send          Message send method. Default: \code{"rds"}.
+#'
+#' Avalailable methods: 
+#' \enumerate{
+#'  \item "rds": Message sending via rds-file I/O.
+#'  \item "mpi": Message senging via MPI. 
+#'  }
+#'
+#' @param Receive       Message receive method. Default: \code{"rds"}.
+#'
+#'                      Avalailable methods: 
+#'                      \enumerate{
+#'                      \item "rds": Message receiving via rds-file I/O. Non-blocking.
+#'                      \item "rdsb": Message receiving via rds-file I/O. Blocking (Barrier synchronization).
+#'                      \item "mpi": Message receiving via MPI. Non-blocking.
+#'                      \item "mpib": Message receiving via MPI. Blocking (Barrier synchronization).
+#'  }
+#'
+#' @param collectResult Result collection method. Default: \code{"rds"}.
+#'                      Avalailable methods: 
+#'                      \enumerate{
+#'                      \item "rds": Collect rds-files of results of island models  .
+#'                      \item "mpi": Collect results of island models by MPI.
+#'                      }
+#'
+#' @param maxDelay      Maximal waiting time for termination of island models.
+#'                      Terminates result collection after \code{maxDelay} 
+#'                      seconds.
+#'
+#' @param collect       Boolean. Default: \code{FALSE}.  
+#'                      If \code{FALSE}, skip collection of results of 
+#'                      island models. 
+#'
+#' @param migrationDebug  Boolean. Default: \code{FALSE}.
+#'                        If \code{TRUE}, print emigrants and immigrants for each generation.
+#'
+#' @param Configuration Boolean. Default: \code{FALSE}. 
+#'                      If \code{TRUE}, return the current configuration
+#'                      without executing it. This option helps to build lists 
+#'                      of different configurations for heterogeneous island models.
+#'
 #' @param lastArgument Not used. Default: \code{0}.
 #' 
-#' @return Result object. A named list of 
+#' @return Result object. 
+#'         A named list with the following elements:
 #'         \enumerate{
 #'         \item
 #'         \code{$popStat}: A matrix with mean, min, Q1, median, Q3, max,
-#'                         variance, and median absolute deviation
-#'                          of population fitness as columns:
-#'                          i-th row for the measures of the i-th generation.
+#'                         variance, median absolute deviation
+#'                         of population fitness and 
+#'                         number of identical genes
+#'                         as columns:
+#'                         i-th row for the measures of the i-th generation.
 #'         \item 
 #'         \code{$fit}: Fitness vector if \code{generations<=1} else: NULL.
 #'         \item
@@ -1619,7 +1810,7 @@
 #'         \code{$GAenv}: Attribute value list of GAconfig.
 #'         \item \code{$timer}: An attribute value list with 
 #'               the time used (in seconds) in the main blocks of the GA:
-#'               tUsed, tInit, tNext, tEval, tObserve, and tSummary.
+#'               tUsed, tInit, tNext, tEval, tObserve, tMigrate, and tSummary.
 #'         \item 
 #'         \code{$logfn}: File name of logfile. Default: \code{NA}.
 #'         \item 
@@ -1629,6 +1820,15 @@
 #'         \code{$xegaVersion}: xega version used.
 #'         }
 #'
+#'         Or, for island models, a named list with
+#'         \enumerate{
+#'         \item \code{$results}: A list of xegaRun result objects. 
+#'         \item \code{$rc}: The return code. 
+#'               A return code of \code{0} means that the results of all 
+#'               processes have been collected. 
+#'               A return code of \code{-1} means that not all results 
+#'               have been collected within a specified time interval.
+#'         }
 #' @family Main Program
 #'         
 #' @examples
@@ -1717,6 +1917,13 @@
 #' @importFrom xegaPopulation TerminationFactory
 #' @importFrom xegaPopulation checkTerminationFactory
 #' @importFrom xegaPopulation xegaLogEvalsPopulation
+#' @importFrom xegaMigration  xegaAdaptGenerationLimitFactory
+#' @importFrom xegaMigration  xegaCommunicationTopologyFactory
+#' @importFrom xegaMigration  xegaSendFactory
+#' @importFrom xegaMigration  xegaReceiveFactory
+#' @importFrom xegaMigration  xegaProbeTermFactory
+#' @importFrom xegaMigration  xegaMigrate
+#' @importFrom xegaMigration  xegaCollectFactory
 #' @importFrom stats qnorm
 #' @importFrom stats var
 ##### TODO
@@ -1883,6 +2090,32 @@ xegaRun<-function(
                 path=".",            # path to files.
              semantics="byValue",    # semantics of lF
                 debug=FALSE,         # debug progress in xegaRun main loop.
+## Begin Migration
+                migrate="No",       # Island model? "No", "Yes", "OnImprovement"
+                migrateEvery=1,      # Generations?
+                Nmigrants=1,         # Number migrants. 
+                nrecv=1,             # Number of receivers.
+                GPn=5,               # n for GP(n, k)
+                GPk=2,               # k for GP(n, k)
+                torusX=5,            # x axes on torus
+                torusY=2,            # y axes on torus
+                torusZ=1,            # y axes on torus
+                pid=0,               # Process id.
+                npid=10,             # Number of parallel island processes.
+            SelMigrant="TopK",       # Selection method for emigrants.
+            SelReplace="TopK",       # Section method for genes replaced.
+   CommunicationTopology="ring",     # Communication topology.
+           AdaptLimit="Slowest",     # Adapt generation limit to slowest process.
+    MigrationStrategy="Pessimist",    # "Optimist" | "Pessimist"
+            RmpiFNS="Unused",        # list with rmpi functions for send/receive pair
+            Send="rds",              # Method of message send.
+           Receive="rds",            # Method of message receive.         
+           collectResult="rds",      # Method for result collection.
+           maxDelay=0,               # Seconds to wait until termination.
+           collect=FALSE,            # Skip result collection method?
+           migrationDebug=FALSE,     # Print communication between islands to console.
+           Configuration=FALSE,      # If TRUE, return configuration.
+## End Migration
                 comment=NULL,        # A text field. 
               lastArgument=0         # Unused
 		)
@@ -1897,6 +2130,20 @@ GAconfiguration<-xegaPopulation::xegaConfiguration("xegaRun",
 					       substitute(penv), 
 					       substitute(grammar), 
 					       environment())
+
+if (Configuration) {                  
+   result<-list(popStat=NA,
+		    fit=NA,
+                    solution=NA,
+		    evalFail=NA,
+                    GAconfig=list(GAconfiguration$GAconf),
+                    GAenv=GAconfiguration$GAenv,
+                    timer=NA, 
+                    logfn=NA,
+                    resfn=NA, 
+                    xegaVersion=xegaVersion(verbose=FALSE))
+                  return(result) 
+                   }
 
 #parm<-function(x){function() {return(x)}}
 # Random number generator: TODO. At the moment just for reporting ... 
@@ -1946,6 +2193,10 @@ bitsOnGene<-codons*CodonPrecision
 ### CodonPrecision for algorithm sgede:
 if (algorithm=="sgede")
 { CodonPrecision<-100*xegaGeGene::mLCMG(grammar$PT$LHS)}
+
+### migrate 
+if (migrate=="OnImprovement")
+{selMigrant<-"TopK"} else {selMigrant<-SelMigrant}
 
 # Build local configuration (local functions) 
 lF<-list(
@@ -2032,6 +2283,30 @@ Pipeline=xegaSelectGene::parm(pipeline),
 AsPipeline=xegaPopulation::xegaAsPipelineFactory(pipeline),
 lapply=parApply,
 cluster=cluster,
+Nmigrants=xegaSelectGene::parm(Nmigrants),
+nrecv=xegaSelectGene::parm(nrecv),
+GPn=xegaSelectGene::parm(GPn),
+GPk=xegaSelectGene::parm(GPk),
+torusX=xegaSelectGene::parm(torusX),
+torusY=xegaSelectGene::parm(torusY),
+torusZ=xegaSelectGene::parm(torusZ),
+pid=xegaSelectGene::parm(pid),
+slowestPid=xegaSelectGene::parm(pid),
+npid=xegaSelectGene::parm(npid),
+improved=xegaSelectGene::parm(TRUE),
+SelMigrant=xegaSelectGene::SelectGeneFactory(method=selMigrant),
+SelReplace=xegaSelectGene::SelectGeneFactory(method=SelReplace),
+CommunicationTopology=xegaMigration::xegaCommunicationTopologyFactory(method=CommunicationTopology),
+adaptGenerationLimit=xegaMigration::xegaAdaptGenerationLimitFactory(method=AdaptLimit),
+migrationStrategy=xegaSelectGene::parm(force(("Pessimist"==MigrationStrategy))),
+RmpiFNS=RmpiFNS,
+Send=xegaMigration::xegaSendFactory(method=Send),
+Receive=xegaMigration::xegaReceiveFactory(method=Receive),
+collectResult=xegaMigration::xegaCollectFactory(method=collectResult),
+maxDelay=xegaSelectGene::parm(maxDelay),
+ProbeTerm=xegaMigration::xegaProbeTermFactory(method=Send),
+BroadcastTerm=xegaMigration::xegaBroadcastTermFactory(method=Send),
+migrationDebug=xegaSelectGene::parm(migrationDebug),
 path=xegaSelectGene::parm(path)
 )
 
@@ -2041,6 +2316,7 @@ mainLoopTimer<-xegaSelectGene::newTimer()
 initPopulationTimer<-xegaSelectGene::newTimer()
 evalPopulationTimer<-xegaSelectGene::newTimer()
 observePopulationTimer<-xegaSelectGene::newTimer()
+migrateTimer<-xegaSelectGene::newTimer()
 summaryPopulationTimer<-xegaSelectGene::newTimer()
 nextPopulationTimer<-xegaSelectGene::newTimer()
 
@@ -2049,22 +2325,24 @@ if (evalrep==1)
 else
 {evalpopfn<-xegaPopulation::xegaEvalPopulationFactory(method="RepEvalPopulation")}
 
-if (profile==TRUE)
+if ((profile==TRUE) || (migrate %in% c("Yes", "OnImprovement")))
 {
 InitPopulation<-xegaSelectGene::Timed(xegaPopulation::xegaInitPopulation, initPopulationTimer)
 EvalPopulation<-xegaSelectGene::Timed(evalpopfn, evalPopulationTimer)
 ObservePopulation<-xegaSelectGene::Timed(xegaPopulation::xegaObservePopulation, observePopulationTimer)
 SummaryPopulation<-xegaSelectGene::Timed(xegaPopulation::xegaSummaryPopulation, summaryPopulationTimer)
 NextPopulation<-xegaSelectGene::Timed(xegaPopulation::xegaNextPopulation, nextPopulationTimer)
+Migrate<-xegaSelectGene::Timed(xegaMigration::xegaMigrate, migrateTimer)
 }
 
-if (profile==FALSE)
+if ((profile==FALSE) && (migrate=="No"))
 {
 InitPopulation<-xegaPopulation::xegaInitPopulation
 EvalPopulation<-evalpopfn
 ObservePopulation<-xegaPopulation::xegaObservePopulation
 SummaryPopulation<-xegaPopulation::xegaSummaryPopulation
 NextPopulation<-xegaPopulation::xegaNextPopulation
+Migrate<-xegaMigration::xegaMigrate
 }
 
 # RunGA Main 
@@ -2075,6 +2353,9 @@ if (semantics=="byReference") {lF<-as.environment(lF)}
 ###
 
 tUsed<-mainLoopTimer()
+
+########## Initialization START.
+# TODO: Proper paralellization. Combine initialization and evaluation. 
 
 xegaDebug(debug, msg="xegaDebug: InitPopulation")
 
@@ -2101,7 +2382,10 @@ popStat<-ObservePopulation(fit)
 if (logevals==TRUE)
 {evallog<-xegaLogEvalsPopulation(pop=pop, evallog=list(), generation=0, lF=lF)} # nocov  
 
-# start Termination conditions.
+########## Initialization END.
+# TODO: If migration, setup test for distributed early termination.
+
+# Configure Termination conditions. START.
 ### Tentative.
 # TODO: The interface is too restricted. 
 #       Needs to see e.g. history of solutions, known optima, 
@@ -2125,24 +2409,33 @@ lF$PACopt<-xegaSelectGene::parm(PACopt)
 }
 }
 
-#### end Termination conditions.
+#### Configure Termination conditions. END.
 
 # skip main loop, if generations == 1 (random sample)!
 if (generations>1)
 {
-for(i in 1:generations)
+DTP<-FALSE
+lF$DTP<-xegaSelectGene::parm(DTP)
+generationLimit<-generations
+currentGeneration<-1
+lF$slowestTime<-xegaSelectGene::parm(0.0000001)
+lF$slowestPid<-xegaSelectGene::parm(pid)
+#for(i in 1:generations)
+repeat
 {
+        lF$cGeneration<-xegaSelectGene::parm(currentGeneration)
 if (anytime==TRUE) 
 { tUsed<-mainLoopTimer(); tUsed<-mainLoopTimer(); 
       xegaAnyTimeResult(mainLoopTimer, pp=pop, ft=fit, lF=lF, 
                allsolutions=allsolutions, popStat=popStat, evalFail=evalFail, 
                GAconfiguration=GAconfiguration, path=path)} 
 
-xegaDebug(debug, msg=paste0("xegaDebug: Main Loop: Generation ", i))
+xegaDebug(debug, 
+        msg=paste0("xegaDebug: Main Loop: Generation ", currentGeneration))
 
 xegaDebug(debug, msg="xegaDebug: Main Loop [SummaryPopulation]")
 
-	rc<-SummaryPopulation(pop, fit, lF, i)
+	rc<-SummaryPopulation(pop, fit, lF, currentGeneration)
 
 # for adaptive operators.
         lF$CBestFitness<-xegaSelectGene::parm(max(fit))
@@ -2152,13 +2445,12 @@ xegaDebug(debug, msg="xegaDebug: Main Loop [SummaryPopulation]")
 
 	if (scaling %in% c("ThresholdScaling", "ContinuousScaling"))
 	{lF$RDM<-xegaSelectGene::parm(xegaSelectGene::DispersionRatio(
-		matrix(popStat, byrow=TRUE, ncol=8), lF$DispersionMeasure, lF))
+		matrix(popStat, byrow=TRUE, ncol=9), lF$DispersionMeasure, lF))
 	       }
 
 xegaDebug(debug, msg="xegaDebug: Main Loop [NextPopulation]")
 
 	pop<-NextPopulation(pop, lF$ScalingFitness(fit, lF), lF)
-        lF$cGeneration<-xegaSelectGene::parm(i)
 
 xegaDebug(debug, msg="xegaDebug: pop[[1]]", obj=pop[[1]])
 xegaDebug(debug, msg="xegaDebug: pop[[2]]", obj=pop[[2]])
@@ -2178,19 +2470,97 @@ xegaDebug(debug, msg="xegaDebug: Main Loop [EvalPopulation]")
 xegaDebug(debug, msg="xegaDebug: Main Loop [ObservePopulation]")
 
 	popStat<-ObservePopulation(fit, popStat)
+
 if (logevals==TRUE)
-{evallog<-xegaLogEvalsPopulation(pop=pop, evallog=evallog, generation=i, lF=lF)} # nocov  
+{evallog<-xegaLogEvalsPopulation(pop=pop, evallog=evallog, generation=currentGeneration, lF=lF)} # nocov  
 
-        if (Terminate(xegaBestInPopulation(pop, fit, lF, FALSE), lF)==TRUE) 
-		{generations<-i;break}    # nocov
-
-	# Cooling schedule for Metropolis acceptance rule. Abstract out?
+# Cooling schedule for Metropolis acceptance rule. Abstract out?
 #	cat("Temperature:", lF$TempK(), "\n")
 #	cat("new Temperature:", lF$TempK(), "\n")
-	newTemperature<-force(lF$Cooling(i, lF))
+	newTemperature<-force(lF$Cooling(currentGeneration, lF))
 #	cat("new Temperature:", newTemperature, "\n")
 	lF$TempK<-parm(newTemperature)
 ###  Before end of main loop.
+
+###########
+##        if (Terminate(xegaBestInPopulation(pop, fit, lF, FALSE), lF)==TRUE) 
+##                         {generations<-currentGeneration;break}    # nocov
+# migration.
+
+# set local termination predicate.
+LTP<-Terminate(xegaBestInPopulation(pop, fit, lF, FALSE), lF) 
+
+if ((migrate %in% c("Yes", "OnImprovement")) && (LTP))
+   {# cat("xegaRun: Broadcasting.\n")
+    lF$LTP<-xegaSelectGene::parm(LTP) 
+    lF$BroadcastTerm(lF)}
+
+if ((migrate %in% c("Yes")) && (0 == currentGeneration %% migrateEvery))
+    {
+     tUsed<-mainLoopTimer(); tUsed<-mainLoopTimer()
+     timeUsed<-mainLoopTimer("TimeUsed")
+     lF$LTP<-xegaSelectGene::parm(LTP)
+     lF$avgTime<-xegaSelectGene::parm(force(timeUsed/currentGeneration))
+     mig<-Migrate(pop, fit, lF) 
+     pop<-mig$pop
+     fit<-unlist(lapply(pop, function(x) { x$fit })) 
+     DTP<-mig$rucksack$DTP
+     generationLimit<-mig$rucksack$generationLimit
+     # cat("xegaRun: generationLimit:", generationLimit, "\n")
+     lF$slowestTime<-xegaSelectGene::parm(mig$rucksack$slowestTime) 
+     lF$slowestPid<-xegaSelectGene::parm(mig$rucksack$slowestPid) 
+    }
+
+if (migrate %in% c("OnImprovement")) 
+    {
+     tUsed<-mainLoopTimer(); tUsed<-mainLoopTimer()
+     timeUsed<-mainLoopTimer("TimeUsed")
+     lF$LTP<-xegaSelectGene::parm(LTP)
+     lF$avgTime<-xegaSelectGene::parm(force(timeUsed/currentGeneration))
+     lF$improved<-xegaSelectGene::parm(force(xegaImproved(popStat)))
+     mig<-Migrate(pop, fit, lF) 
+     pop<-mig$pop
+     fit<-unlist(lapply(pop, function(x) { x$fit })) 
+     DTP<-mig$rucksack$DTP
+     generationLimit<-mig$rucksack$generationLimit
+     # cat("xegaRun: generationLimit:", generationLimit, "\n")
+     lF$slowestTime<-xegaSelectGene::parm(mig$rucksack$slowestTime) 
+     lF$slowestPid<-xegaSelectGene::parm(mig$rucksack$slowestPid) 
+    }
+
+
+# 1st and 2nd condition: Local or distributed termination condition true.
+if (LTP || DTP) 
+		{
+     xegaDebug(debug, msg="xegaDebug: Main Loop [Termination]")
+     xegaDebug(debug, msg="(1/2) Terminate: Early Termination. \n")
+         
+          break}    # nocov
+
+currentGeneration<-currentGeneration+1
+
+# Slowest process shuts down 
+if ((migrate %in% c("Yes", "OnImprovement")) && 
+   (currentGeneration>=lF$Generations()) && 
+   (lF$pid()==lF$slowestPid()))
+   {
+    LTP<-TRUE
+    xegaDebug(debug, msg="xegaDebug: Main Loop [Termination] I am slowest process.")
+    if (lF$migrationStrategy()) 
+       {
+        xegaDebug(debug, msg="xegaDebug: Broadcast termination.\n")
+        xegaDebug(debug, msg=paste0("xegaDebug: MigrationStrategy:", MigrationStrategy,"\n"))
+        lF$BroadcastTerm(lF)}
+    break}
+
+# 3rd termination condition: computational resources are exhausted.
+if (currentGeneration>=generationLimit) 
+   {
+     xegaDebug(debug, msg="xegaDebug: Main Loop [Termination]")
+     msg<-paste0("(3) Terminate: currentGeneration(",
+        currentGeneration,")>=generationLimit(",generationLimit,")\n")  
+   xegaDebug(debug, msg=msg)
+    break}
 
 # end of main loop
 }
@@ -2199,7 +2569,7 @@ if (logevals==TRUE)
 
 # set up return values.
 
-	rc<-SummaryPopulation(pop, fit, lF, generations)
+	rc<-SummaryPopulation(pop, fit, lF, currentGeneration)
 
 tUsed<-mainLoopTimer()
 
@@ -2209,20 +2579,30 @@ tUsed<-mainLoopTimer()
 	timer[["tNextPopulation"]]<-nextPopulationTimer("TimeUsed")
 	timer[["tEvalPopulation"]]<-evalPopulationTimer("TimeUsed")
 	timer[["tObservePopulation"]]<-observePopulationTimer("TimeUsed")
+        timer[["tMigrate"]]<-migrateTimer("TimeUsed") 
 	timer[["tSummaryPopulation"]]<-summaryPopulationTimer("TimeUsed")
 	timer[["cMainLoop"]]<-mainLoopTimer("Count")
 	timer[["cInitPopulation"]]<-initPopulationTimer("Count")
 	timer[["cNextPopulation"]]<-nextPopulationTimer("Count")
 	timer[["cEvalPopulation"]]<-evalPopulationTimer("Count")
 	timer[["cObservePopulation"]]<-observePopulationTimer("Count")
+        timer[["cMigrate"]]<-migrateTimer("Count") 
 	timer[["cSummaryPopulation"]]<-summaryPopulationTimer("Count")
 
         rc<-xegaPopulation::xegaBestInPopulation(pop, fit, lF, allsolutions)
 
        if (generations>1) {fit=NULL}
 
-   popS<-matrix(popStat, byrow=TRUE, ncol=8)
-   colnames(popS)<-c("mean", "min", "Q1", "median", "Q3", "max", "var", "mad")
+   popS<-matrix(popStat, byrow=TRUE, ncol=9)
+   colnames(popS)<-c("mean", 
+                      "min", 
+                      "Q1", 
+                  "median", 
+                      "Q3", 
+                     "max", 
+                     "var", 
+                     "mad",
+                     "numberOfGenesWithSameFitness")
 
    GAconfiguration$GAenv$cores<-cores
 
@@ -2243,7 +2623,7 @@ if (logevals==TRUE)
 {
 fn<-createExclusiveFile(fpath=path, prefix="xegaEvalLog", ext=".rds") # nocov
     if (is.null(fn))                                    # nocov
-        stop("Cannot create an exclusive file.")          # nocov
+        stop("Cannot create an exclusive file (xegaEvalLog).") # nocov
       saveRDS(object=evallog, file=fn)                    # nocov
       result$logfn<-fn                                    # nocov
 }
@@ -2252,12 +2632,33 @@ if (batch==TRUE)
 {
   fn<-createExclusiveFile(fpath=path, prefix="xegaResult", ext=".rds") # nocov
     if (is.null(fn))                                      # nocov
-        stop("Cannot create an exclusive file.")            # nocov
+        stop("Cannot create an exclusive file (xegaResult).")   # nocov
         result$resfn<-fn                                    # nocov
         saveRDS(object=result, file=fn)                    # nocov
 }
 
-        return(result)
+if ((collect==TRUE) && (!pid==0) && (Send=="mpi"))
+  {
+  # cat("xega pid: ", pid, "send mpi results\n")  
+  result<-lF$collectResult(result=result, lF=lF)
+  # cat("xega pid: ", pid, "after send mpi results\n")  
+  }
+
+if ((collect==TRUE) && (pid==0))
+  {
+  # cat("xega pid: ", pid, "receive results\n")  
+  result<-lF$collectResult(result=result, lF=lF)
+  fn<-createExclusiveFile(fpath=path, prefix="xegaIResult", ext=".rds") # nocov
+    if (is.null(fn))                                      # nocov
+        stop("Cannot create an exclusive file (xegaIResult).")   # nocov
+        result$resfn<-fn                                    # nocov
+        saveRDS(object=result, file=fn)                    # nocov
+  # cat("xega pid: ", pid, "after receive results\n")  
+  }
+
+  # cat("xega pid: ", pid, "before return\n")  
+
+  return(result)
 
 }
 

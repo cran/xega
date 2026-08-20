@@ -154,3 +154,55 @@ Version 0.9.0.23 (2026-02-16)
 
 - xegaReRun: Raise warning, but attempt to execute non-standard parallel versions. 
  
+Version 0.9.0.24 (2026-04-30)
+
+- xegaMigrate: Island models.
+- xegaSendFactory: Send genes for island models.
+- xegaReceiveFactory: Receive genes for island models. Blocking and non-blocking.
+- xegaTopologyFactory: Communication topologies for island models.
+- xegaRun options for island models:
+  migrate, migrateEvery, Nmigrants, pid, npid, 
+  SelMigrant, SelReplace, CommunicationTopology, RmpiFNS, 
+  Send, Receive, Configuration.
+
+Version 0.9.0.25 (2026-05-6)
+
+- DESCRIPTION         xega needs xegaSelection 1.0.0.4 or higher. 
+- xegaReceiveFactory: Receive genes for island models. Blocking and non-blocking.
+                      Blocking implemented by Rmpi::mpi.barrier(). Does not work 
+                      for early Termination.
+- xegaTopologyFactory: Family of generalized Petersen Graphs added.                     
+
+Version 0.9.0.26 (2026-05-8)
+
+- xegaRun             Main loop type changed and loop counter and limit renamed.
+- xegaRun             Termination handling generalized for island models.                  
+- xegaMigrate         Rucksack and proper termination predicates (LTP and DTP) 
+
+Version 0.9.0.27 (2026-05-28)
+
+- xegaRun             Options for asynchronous and synchronous communication migration models added.
+- xegaRun             Options for result collection of island models added.
+
+- xegaMigrate         Result collection functions for island models.
+
+Version 0.9.0.28 (2026-07-04)
+
+- xegaRun             Option migrationDebug added.
+
+Version 0.9.0.29 (2026-07-14)
+
+- xega rebuilt with working version of xegaMigrate.
+
+Version 0.9.0.30 (2026-07-17)
+
+- xegaRun Options torusZ and torus3D added.
+- xegaRun Option migrate: "No", "Yes", "OnImprovement". 
+
+Version 0.9.1.0 (2026-08-05)
+
+- xegaAnyTimeResult() Bug fix in formatting population statistics.
+                      (9 columns now).
+
+- xegaReRun() Bug fix. The argument RmpiFNS (a function list) is now properly handled. 
+

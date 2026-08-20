@@ -9,7 +9,8 @@ xegaReRun(solution, script = FALSE, fn = "xegaRunScript", ...)
 }
 \arguments{
 \item{solution}{The solution of a 
-previous run of \code{xegaRun()}.}
+previous run of \code{xegaRun()}.
+Or a configuration or a list of configurations.}
 
 \item{script}{Boolean. Default: FALSE. 
 If TRUE, write an R script to repeat the xega run
@@ -17,7 +18,9 @@ with the command in the solution object.}
 
 \item{fn}{Filename of R script. Default: xegaRunScript.R}
 
-\item{...}{List of named arguments of xega, you want to override.}
+\item{...}{List of named arguments of xega, you want to override.
+If solution is a configuration list, the process id must be 
+be specified. It is used as an index to select the configuration.}
 }
 \value{
 A list of 
@@ -46,7 +49,7 @@ A list of
         \code{$GAenv}:  Attribute value list of GAconfig.
         \item \code{$timer}: An attribute value list with 
               the time used (in seconds) in the main blocks of the GA:
-              tUsed, tInit, tNext, tEval, tObserve, and tSummary.
+              tUsed, tInit, tNext, tEval, tObserve, tMigrate, and tSummary.
         }
 }
 \description{

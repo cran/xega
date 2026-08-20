@@ -16,12 +16,27 @@ The main program of the e(x)tended (e)volutionary and  (g)enetic (a)lgorithm
   \item \strong{Top-level main programs}
         (Package \code{xega} <https://CRAN.R-project.org/package=xega>): 
         \code{xegaRun()}, \code{xegaReRun()}
-  \item \strong{Population-level operations - independent of representation}
+  \item \strong{Population-level operations and gene migration - independent of representation}
+        \enumerate{
+        \item \strong{Population-level operations - independent of representation}
         (Package \code{xegaPopulation}
          <https://CRAN.R-project.org/package=xegaPopulation>):
-        The population layer consists of functions for initializing,
+        Population-level operations are functions for initializing,
         logging, observing, evaluating a population of genes,
         as well as computing the next population.
+        Parallelization of the gene life cycle is implemented by the master/worker pattern
+        for several middleware options.
+        \item \strong{Gene migration for island models - independent of the representation}
+        (Package \code{xegaMigration}:
+         <https://CRAN.R-project.org/package=xegaMigration>):
+        Island models are implemented by point-to-point message passing between loosely coupled 
+        asynchronous processes for two communication variants:
+        \enumerate{
+        \item \strong{rds} (Communication via a shared file system).
+        \item \strong{mpi} (Communication via mpi messages). 
+         }
+        Loose synchronization is achieved by barrier synchronization.  
+        }
   \item \strong{Gene-level operations - representation-dependent}.
         \enumerate{
         \item 
@@ -105,9 +120,11 @@ evaluation of a function closure.
 \section{Parallel and Distributed Execution}{
 
 
+Parallel apply functions implement the master-slave pattern.
 Several implementations of a parallel \code{lapply()} function 
 are provided. They support
 the parallel and distributed execution of fitness functions
+or genetic operator pipelines
 on several combinations of hard- and software architectures.
 A parallel \code{lapply()}-function 
 must have the following abstract interface:
@@ -137,6 +154,28 @@ of the \code{Rmpi} package are provided for an HPC environment with Slurm
 as well as on a notebook.
 }
 
+\section{Island Models}{
+
+
+Island models based on message send/receive protocols between 
+processes are supported. Currently, MPI communication and communication by  
+rds-files are supported.  
+The R-package \code{xega} is detached from the R-package \code{Rmpi} 
+by injecting the function list \code{RmpiFNS} with the following elements:
+
+\itemize{
+        \item \code{RmpiFNS$mpi.any.source()}
+        \item \code{RmpiFNS$mpi.iprobe()} and \code{RmpiFNS$mpi.iprobe()}
+        \item \code{RmpiFNS$mpi.recv.Robj()} and \code{RmpiFNS$mpi.send.Robj()}
+        \item \code{RmpiFNS$mpi.barrier()} (for loose synchronization).
+        \item \code{RmpiFNS$mpi.parLapply()} (for master-slave parallelization only).
+        } 
+
+Homogeneous island models use run each island with the same parameter set, 
+whereas heterogeneous island models may use a different parameter set in each 
+island.
+}
+
 \section{The Architecture of the xegaX-Packages}{
 
 
@@ -160,10 +199,14 @@ grammar-based genetic programming (sgp), and grammatical evolution
 \item
 The population layer (package \code{xegaPopulation}
 <https://CRAN.R-project.org/package=xegaPopulation> 
+package \code{xegaMigration} 
+<https://CRAN.R-project.org/package=xegaMigration> 
 ) contains
 population-related functionality as well as support for 
 population statistics dependent adaptive mechanisms and 
-for parallelization.
+for parallelization by the master-worker pattern or by 
+island models with
+message-passing between loosely-coupled asynchronous processes.
 
 \item 
 The gene layer is split into a representation-independent and 
