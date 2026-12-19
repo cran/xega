@@ -16,9 +16,10 @@ Default: "sga".}
                  Options are package-dependent:
   \itemize{
    \item "sga", "sgperm", "sge", sgp": 
-      "Kid1", "KidPipeline", "Kid2".
+      "Kid1", "KidPipeline", "Kid1PipelineG", 
+      "Kid2", "Kid2Pipeline", "Kid2PipelineG".
    \item "sgde", "sgede": 
-      "DE", "DEPipeline".
+      "DE", "DEPipeline", "DEPipelineG".
 }}
 }
 \value{
@@ -32,11 +33,11 @@ sgXReplicationFactory(algorithm="sgp", method="Kid1")
 
 }
 \seealso{
-Other Configuration: 
-\code{\link{sgXCrossoverFactory}()},
-\code{\link{sgXDecodeGeneFactory}()},
-\code{\link{sgXGeneMapFactory}()},
-\code{\link{sgXInitGeneFactory}()},
-\code{\link{sgXMutationFactory}()}
+Other Configuration:
+\code{\link[=sgXCrossoverFactory]{sgXCrossoverFactory()}},
+\code{\link[=sgXDecodeGeneFactory]{sgXDecodeGeneFactory()}},
+\code{\link[=sgXGeneMapFactory]{sgXGeneMapFactory()}},
+\code{\link[=sgXInitGeneFactory]{sgXInitGeneFactory()}},
+\code{\link[=sgXMutationFactory]{sgXMutationFactory()}}
 }
 \concept{Configuration}

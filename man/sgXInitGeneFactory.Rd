@@ -25,11 +25,11 @@ sgXInitGeneFactory(algorithm="sgperm")
 
 }
 \seealso{
-Other Configuration: 
-\code{\link{sgXCrossoverFactory}()},
-\code{\link{sgXDecodeGeneFactory}()},
-\code{\link{sgXGeneMapFactory}()},
-\code{\link{sgXMutationFactory}()},
-\code{\link{sgXReplicationFactory}()}
+Other Configuration:
+\code{\link[=sgXCrossoverFactory]{sgXCrossoverFactory()}},
+\code{\link[=sgXDecodeGeneFactory]{sgXDecodeGeneFactory()}},
+\code{\link[=sgXGeneMapFactory]{sgXGeneMapFactory()}},
+\code{\link[=sgXMutationFactory]{sgXMutationFactory()}},
+\code{\link[=sgXReplicationFactory]{sgXReplicationFactory()}}
 }
 \concept{Configuration}

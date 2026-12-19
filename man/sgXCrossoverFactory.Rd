@@ -52,11 +52,11 @@ sgXCrossoverFactory(algorithm="sga", method="CrossGene")
 
 }
 \seealso{
-Other Configuration: 
-\code{\link{sgXDecodeGeneFactory}()},
-\code{\link{sgXGeneMapFactory}()},
-\code{\link{sgXInitGeneFactory}()},
-\code{\link{sgXMutationFactory}()},
-\code{\link{sgXReplicationFactory}()}
+Other Configuration:
+\code{\link[=sgXDecodeGeneFactory]{sgXDecodeGeneFactory()}},
+\code{\link[=sgXGeneMapFactory]{sgXGeneMapFactory()}},
+\code{\link[=sgXInitGeneFactory]{sgXInitGeneFactory()}},
+\code{\link[=sgXMutationFactory]{sgXMutationFactory()}},
+\code{\link[=sgXReplicationFactory]{sgXReplicationFactory()}}
 }
 \concept{Configuration}

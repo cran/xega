@@ -1,6 +1,6 @@
 Package: xega
 Title: Extended Evolutionary and Genetic Algorithms
-Version: 0.9.1.0
+Version: 0.9.1.4
 Authors@R: 
     person(given = "Andreas",
            family = "Geyer-Schulz",
@@ -34,16 +34,17 @@ Description:
 License: MIT + file LICENSE
 URL: https://github.com/ageyerschulz/xega
 Encoding: UTF-8
-RoxygenNote: 7.3.3
 Depends: R (>= 3.5.0), parallelly, filelock
-Imports: xegaSelectGene (>= 1.0.0.4), xegaBNF, xegaDerivationTrees,
-        xegaGaGene, xegaGpGene, xegaGeGene, xegaDfGene, xegaPermGene,
-        xegaPopulation (>= 1.0.0.15), xegaMigration (>= 0.5.0.3)
+Imports: rlang, xegaSelectGene (>= 1.0.0.4), xegaBNF,
+        xegaDerivationTrees, xegaGaGene, xegaGpGene, xegaGeGene,
+        xegaDfGene, xegaPermGene, xegaPopulation (>= 1.0.0.15),
+        xegaMigration (>= 0.5.0.5)
 Suggests: testthat (>= 3.0.0)
+Config/roxygen2/version: 8.0.0
 NeedsCompilation: no
-Packaged: 2026-08-12 15:15:06 UTC; dj2333
+Packaged: 2026-12-19 17:35:40 UTC; dj2333
 Author: Andreas Geyer-Schulz [aut, cre] (ORCID:
     <https://orcid.org/0009-0000-5237-3579>)
 Maintainer: Andreas Geyer-Schulz <Andreas.Geyer-Schulz@kit.edu>
 Repository: CRAN
-Date/Publication: 2026-08-20 13:20:15 UTC
+Date/Publication: 2026-12-19 18:50:02 UTC

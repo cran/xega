@@ -84,7 +84,7 @@ xegaRun(
   worstFitness = 0,
   PACdelta = 0.01,
   fSpace = "Hilbert",
-  cores = NA,
+  cores = 0,
   pipeline = "NoPipe",
   executionModel = "Sequential",
   uParApply = NULL,
@@ -112,6 +112,7 @@ xegaRun(
   AdaptLimit = "Slowest",
   MigrationStrategy = "Pessimist",
   RmpiFNS = "Unused",
+  mpiJobs = 0,
   Send = "rds",
   Receive = "rds",
   collectResult = "rds",
@@ -656,6 +657,7 @@ Available selection methods for the selection method of a parent:
 \item Tournament selection: "Duel" (fastest), "Tournament", "STournament",  
 \item Rank selection: "LRSelective" (fastest), "LRTSR".
 \item Best k genes: "TopK".
+\item Random genes from the best k genes: "RndTopK".
 }
                    Argument of function factory 
                    \code{SelectGeneFactory} in package \code{xegaSelectGene}.}
@@ -865,7 +867,7 @@ to decrease their survival rate into the next generation.}
 \item{fSpace}{Function space of fitness function. Default: "Hilbert".}
 
 \item{cores}{Number of cores used for multi-core parallel execution.
-(Default: \code{NA}. \code{NA} means that the number of cores 
+(Default: \code{0}. \code{0} means that the number of cores 
 is set by \code{parallelly:availableCores()} 
 if the execution model is "MultiCore" or "MultiCoreHet".}
 
@@ -1022,10 +1024,14 @@ immigrants. Default: \code{"TopK"}.}
 \item{RmpiFNS}{Named list of rmpi-Functions used in send/receive 
 functions: RmpiFNS$mpi.send.Robj(), RmpiFNS$mpi.iprobe(), 
 RmpiFNS$mpi.probe(),
-RmpiFNS$mpi.any.source(), 
+RmpiFNS$mpi.any.source(), RmpiFNS$mpi.barrier(), 
 and RmpiFNS$mpi.recv.Robj() as well as RmpiFNS$mpi.parLapply() for parallel apply.
 The functions of this list must be bound with the functions of package Rmpi 
 if MPI should be used for parallelization.}
+
+\item{mpiJobs}{Number of mpi jobs available. Default: 0. 
+The maximum is the number of mpi jobs started 
+minus 1.}
 
 \item{Send}{Message send method. Default: \code{"rds"}.
 
@@ -1125,6 +1131,9 @@ Result object.
         \item 
         \code{$resfn}: File name of RDS-file with \code{result}. 
                       Default: \code{NA}.
+        \item{$unusedMsgCount}: Number of mpi-messages ignored 
+                                (for island-models only).
+                       Default: \code{NA}.
         \item
         \code{$xegaVersion}: xega version used.
         }
@@ -1501,6 +1510,10 @@ in which all genes have the same fitness.
       (should be between \code{1} and \code{2}).
 \item Stochastic universal sampling (configured by \code{"SUS"}).
 \item The best (worst) k genes (configured by \code{"TopK"}.
+      \code{k} is configured by \code{topK}. 
+      Useful for convex functions and for gene migration. 
+\item A random choice from the 
+      best (worst) k genes (configured by \code{"RndTopK"}.
       \code{k} is configured by \code{topK}. 
       Useful for convex functions and for gene migration. 
 }
@@ -2032,7 +2045,8 @@ cat("t(s) h:", h$timer$tMainLoop, "i:", i$timer$tMainLoop, "j:", j$timer$tMainLo
 
 }
 \seealso{
-Other Main Program: 
-\code{\link{xegaReRun}()}
+Other Main Program:
+\code{\link[=xegaPreConfiguration]{xegaPreConfiguration()}},
+\code{\link[=xegaReRun]{xegaReRun()}}
 }
 \concept{Main Program}

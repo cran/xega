@@ -49,7 +49,7 @@ g$Start
 g$SPT
 }
 \seealso{
-Other Grammar: 
-\code{\link{booleanGrammar}()}
+Other Grammar:
+\code{\link[=booleanGrammar]{booleanGrammar()}}
 }
 \concept{Grammar}

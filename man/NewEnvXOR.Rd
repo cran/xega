@@ -57,7 +57,7 @@ EnvXOR$f(gp4)
 
 }
 \seealso{
-Other Problem Environment: 
+Other Problem Environment:
 \code{\link{Parabola2D}},
 \code{\link{Parabola2DEarly}},
 \code{\link{lau15}}

@@ -23,11 +23,11 @@ sgXDecodeGeneFactory(algorithm="sgperm", method="DecodeGene")
 
 }
 \seealso{
-Other Configuration: 
-\code{\link{sgXCrossoverFactory}()},
-\code{\link{sgXGeneMapFactory}()},
-\code{\link{sgXInitGeneFactory}()},
-\code{\link{sgXMutationFactory}()},
-\code{\link{sgXReplicationFactory}()}
+Other Configuration:
+\code{\link[=sgXCrossoverFactory]{sgXCrossoverFactory()}},
+\code{\link[=sgXGeneMapFactory]{sgXGeneMapFactory()}},
+\code{\link[=sgXInitGeneFactory]{sgXInitGeneFactory()}},
+\code{\link[=sgXMutationFactory]{sgXMutationFactory()}},
+\code{\link[=sgXReplicationFactory]{sgXReplicationFactory()}}
 }
 \concept{Configuration}

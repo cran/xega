@@ -2,8 +2,7 @@
 % Please edit documentation in R/xegaRerun.R
 \name{xegaReRun}
 \alias{xegaReRun}
-\title{Run an evolutionary or genetic algorithm 
-with the same configuration as in the previous run.}
+\title{ReRun an evolutionary or genetic algorithm.}
 \usage{
 xegaReRun(solution, script = FALSE, fn = "xegaRunScript", ...)
 }
@@ -18,9 +17,11 @@ with the command in the solution object.}
 
 \item{fn}{Filename of R script. Default: xegaRunScript.R}
 
-\item{...}{List of named arguments of xega, you want to override.
-If solution is a configuration list, the process id must be 
-be specified. It is used as an index to select the configuration.}
+\item{...}{List of named arguments of \code{xegaRun()}, you want to override.
+If the solution is a configuration list, the process id must be 
+be specified. It is used as an index to select the configuration. 
+If the solution is a configuration (\code{Configuration=TRUE}), 
+do not forget to set \code{Configuration=FALSE}.}
 }
 \value{
 A list of 
@@ -53,14 +54,22 @@ A list of
         }
 }
 \description{
-\code{xegaReRun()} runs a simple genetic algorithm with 
-             the same configuration as in the run specified by the 
-             list element \code{$GAconfig} of the solution of 
-             a simple genetic algorithm. The problem environment and the 
-             the grammar are extracted from the solution object.
+\code{xegaReRun()} has three main uses:
+       \enumerate{ 
+         \item To replicate a previous run of \code{xegaRun()}
+             \itemize{
+                \item for a solution object.
+                \item for a list of solution objects:    
+                      Specify the \code{pid} of the process whose solution you want to replicate.
+                     }  
+        \item To work with configurations or to experiment with previous solutions:
+              Specify the configuration/solution, followed by the named parameters 
+              you want to use.
 
+         \item To generate a R script.
              If \code{script==TRUE}, the \code{solution} object and a R script 
              to rerun xega are written to the current directory.
+             }
 }
 \details{
 \code{xegaReRun()} does not capture the configuration for 
@@ -82,7 +91,8 @@ b<-xegaReRun(c)
 
 }
 \seealso{
-Other Main Program: 
-\code{\link{xegaRun}()}
+Other Main Program:
+\code{\link[=xegaPreConfiguration]{xegaPreConfiguration()}},
+\code{\link[=xegaRun]{xegaRun()}}
 }
 \concept{Main Program}

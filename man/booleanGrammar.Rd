@@ -20,7 +20,7 @@ Imported from package xegaBNF for use in examples.
 booleanGrammar()
 }
 \seealso{
-Other Grammar: 
-\code{\link{compileBNF}()}
+Other Grammar:
+\code{\link[=compileBNF]{compileBNF()}}
 }
 \concept{Grammar}

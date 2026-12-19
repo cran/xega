@@ -355,6 +355,10 @@
 #' \item The best (worst) k genes (configured by \code{"TopK"}.
 #'       \code{k} is configured by \code{topK}. 
 #'       Useful for convex functions and for gene migration. 
+#' \item A random choice from the 
+#'       best (worst) k genes (configured by \code{"RndTopK"}.
+#'       \code{k} is configured by \code{topK}. 
+#'       Useful for convex functions and for gene migration. 
 #' }
 #'
 #' If \code{selectionContinuation=TRUE}, then selection functions are computed exactly once 
@@ -1411,6 +1415,7 @@
 #' \item Tournament selection: "Duel" (fastest), "Tournament", "STournament",  
 #' \item Rank selection: "LRSelective" (fastest), "LRTSR".
 #' \item Best k genes: "TopK".
+#' \item Random genes from the best k genes: "RndTopK".
 #' }
 #'                    Argument of function factory 
 #'                    \code{SelectGeneFactory} in package \code{xegaSelectGene}.
@@ -1557,7 +1562,7 @@
 #' @param fSpace    Function space of fitness function. Default: "Hilbert". 
 #'
 #' @param cores   Number of cores used for multi-core parallel execution.
-#'                (Default: \code{NA}. \code{NA} means that the number of cores 
+#'                (Default: \code{0}. \code{0} means that the number of cores 
 #'                is set by \code{parallelly:availableCores()} 
 #'                if the execution model is "MultiCore" or "MultiCoreHet".
 #'                  
@@ -1718,11 +1723,14 @@
 #' @param RmpiFNS       Named list of rmpi-Functions used in send/receive 
 #'                      functions: RmpiFNS$mpi.send.Robj(), RmpiFNS$mpi.iprobe(), 
 #'                      RmpiFNS$mpi.probe(),
-#'                      RmpiFNS$mpi.any.source(), 
+#'                      RmpiFNS$mpi.any.source(), RmpiFNS$mpi.barrier(), 
 #'                      and RmpiFNS$mpi.recv.Robj() as well as RmpiFNS$mpi.parLapply() for parallel apply.
 #'                      The functions of this list must be bound with the functions of package Rmpi 
 #'                      if MPI should be used for parallelization.
 #' 
+#' @param mpiJobs       Number of mpi jobs available. Default: 0. 
+#'                      The maximum is the number of mpi jobs started 
+#'                      minus 1.
 #' @param Send          Message send method. Default: \code{"rds"}.
 #'
 #' Avalailable methods: 
@@ -1816,6 +1824,9 @@
 #'         \item 
 #'         \code{$resfn}: File name of RDS-file with \code{result}. 
 #'                       Default: \code{NA}.
+#'         \item{$unusedMsgCount}: Number of mpi-messages ignored 
+#'                                 (for island-models only).
+#'                        Default: \code{NA}.
 #'         \item
 #'         \code{$xegaVersion}: xega version used.
 #'         }
@@ -1924,6 +1935,7 @@
 #' @importFrom xegaMigration  xegaProbeTermFactory
 #' @importFrom xegaMigration  xegaMigrate
 #' @importFrom xegaMigration  xegaCollectFactory
+#' @importFrom xegaMigration  mpiCleanup
 #' @importFrom stats qnorm
 #' @importFrom stats var
 ##### TODO
@@ -2070,7 +2082,7 @@ xegaRun<-function(
                  worstFitness=0.0,    # for setting bad fitness for invalid genes    
                 PACdelta=0.01,        # For PAC termination condition
                 fSpace="Hilbert",     # For PAC Termination condition
-                cores=NA,             # Number of cores.
+                cores=0,             # Number of cores.
                 pipeline="NoPipe",    # Shift evaluation of extended genetic operator pipelines. 
 		executionModel="Sequential", 
 		                     # Execution models are:
@@ -2108,6 +2120,7 @@ xegaRun<-function(
            AdaptLimit="Slowest",     # Adapt generation limit to slowest process.
     MigrationStrategy="Pessimist",    # "Optimist" | "Pessimist"
             RmpiFNS="Unused",        # list with rmpi functions for send/receive pair
+            mpiJobs=0,               # Number of mpiJobs. 
             Send="rds",              # Method of message send.
            Receive="rds",            # Method of message receive.         
            collectResult="rds",      # Method for result collection.
@@ -2156,7 +2169,13 @@ if ((executionModel=="MultiCore") ||
    (executionModel=="MultiCoreHet"))
 { if (parallelly::supportsMulticore()==FALSE) 
      {stop("Execution model MultiCore not supported")} 
-if (is.na(cores))  {cores<-parallelly::availableCores()} }
+if (cores==0)  {cores<-parallelly::availableCores()} }
+
+if (executionModel=="mpi") 
+{
+mpijobs<-mpiJobs
+if (mpiJobs==0) {mpijobs<-cores}
+}
 
 ### Tentative code!
 if 
@@ -2300,6 +2319,7 @@ CommunicationTopology=xegaMigration::xegaCommunicationTopologyFactory(method=Com
 adaptGenerationLimit=xegaMigration::xegaAdaptGenerationLimitFactory(method=AdaptLimit),
 migrationStrategy=xegaSelectGene::parm(force(("Pessimist"==MigrationStrategy))),
 RmpiFNS=RmpiFNS,
+mpiJobs=xegaSelectGene::parm(mpijobs), 
 Send=xegaMigration::xegaSendFactory(method=Send),
 Receive=xegaMigration::xegaReceiveFactory(method=Receive),
 collectResult=xegaMigration::xegaCollectFactory(method=collectResult),
@@ -2307,7 +2327,8 @@ maxDelay=xegaSelectGene::parm(maxDelay),
 ProbeTerm=xegaMigration::xegaProbeTermFactory(method=Send),
 BroadcastTerm=xegaMigration::xegaBroadcastTermFactory(method=Send),
 migrationDebug=xegaSelectGene::parm(migrationDebug),
-path=xegaSelectGene::parm(path)
+path=xegaSelectGene::parm(path),
+debug=xegaSelectGene::parm(debug)
 )
 
 # Configure timing.
@@ -2567,6 +2588,13 @@ if (currentGeneration>=generationLimit)
 # end of skip
 }
 
+# consume all unused messages 
+unusedMsgCount<-NA
+if ((migrate %in% c("Yes", "OnImprovement")) && (Send=="mpi"))
+{
+unusedMsgCount<-xegaMigration::mpiCleanup(lF)
+}
+
 # set up return values.
 
 	rc<-SummaryPopulation(pop, fit, lF, currentGeneration)
@@ -2615,6 +2643,7 @@ tUsed<-mainLoopTimer()
                     timer=timer, 
                     logfn=NA,
                     resfn=NA, 
+                    unusedMsgCount=unusedMsgCount,
                     xegaVersion=xegaVersion(verbose=FALSE))
 
 if (lF$Verbose()==1)  {cat("\n")}
